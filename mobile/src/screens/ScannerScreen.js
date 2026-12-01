@@ -11,7 +11,7 @@ import {
   ScrollView,
   Alert
 } from 'react-native';
-import { Card, Button, Portal, Dialog, Chip } from 'react-native-paper';
+import { Card, Button, Portal, Dialog, Chip, HelperText } from 'react-native-paper';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import apiClient from '../api/client';
 
@@ -30,6 +30,7 @@ export default function ScannerScreen({ navigation, route }) {
 
   const [scannedCode, setScannedCode] = useState('');
   const [inputCode, setInputCode] = useState('');
+  const [codeError, setCodeError] = useState('');
   const [loading, setLoading] = useState(false);
   const [scannedItem, setScannedItem] = useState(null);
   const [dialogVisible, setDialogVisible] = useState(false);
@@ -57,12 +58,17 @@ export default function ScannerScreen({ navigation, route }) {
   }, [scanLineAnim]);
 
   const handleLookupBarcode = async (codeToLookup) => {
-    const code = codeToLookup || inputCode || scannedCode;
+    const code = String(codeToLookup ?? inputCode ?? scannedCode).trim();
     if (!code) {
-      Alert.alert('Barcode Required', 'Please select or enter a barcode to scan.');
+      setCodeError('Please select or enter a barcode to scan.');
+      return;
+    }
+    if (!/^[a-zA-Z0-9-]{4,32}$/.test(code)) {
+      setCodeError('Barcode must be 4–32 letters or digits.');
       return;
     }
 
+    setCodeError('');
     setLoading(true);
     setScannedCode(code);
     try {
@@ -136,8 +142,13 @@ export default function ScannerScreen({ navigation, route }) {
               style={styles.textInput}
               placeholder="Enter Barcode (e.g. 8901234567890)"
               value={inputCode}
-              onChangeText={setInputCode}
+              onChangeText={(val) => {
+                setInputCode(val);
+                if (codeError) setCodeError('');
+              }}
               keyboardType="number-pad"
+              returnKeyType="search"
+              onSubmitEditing={() => handleLookupBarcode(inputCode)}
             />
             <Button
               mode="contained"
@@ -149,6 +160,7 @@ export default function ScannerScreen({ navigation, route }) {
               Scan
             </Button>
           </View>
+          {codeError ? <HelperText type="error" visible={true}>{codeError}</HelperText> : null}
         </Card.Content>
       </Card>
 

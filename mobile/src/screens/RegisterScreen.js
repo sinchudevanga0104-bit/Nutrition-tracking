@@ -9,6 +9,8 @@ export default function RegisterScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -100,7 +102,14 @@ export default function RegisterScreen({ navigation }) {
             if (error) setError('');
           }}
           mode="outlined"
-          secureTextEntry
+          secureTextEntry={!showPassword}
+          returnKeyType="next"
+          right={
+            <TextInput.Icon
+              icon={showPassword ? 'eye-off' : 'eye'}
+              onPress={() => setShowPassword((prev) => !prev)}
+            />
+          }
           style={styles.input}
         />
 
@@ -112,7 +121,15 @@ export default function RegisterScreen({ navigation }) {
             if (error) setError('');
           }}
           mode="outlined"
-          secureTextEntry
+          secureTextEntry={!showConfirmPassword}
+          returnKeyType="done"
+          onSubmitEditing={handleRegister}
+          right={
+            <TextInput.Icon
+              icon={showConfirmPassword ? 'eye-off' : 'eye'}
+              onPress={() => setShowConfirmPassword((prev) => !prev)}
+            />
+          }
           style={styles.input}
         />
         

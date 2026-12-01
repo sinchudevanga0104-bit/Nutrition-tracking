@@ -10,10 +10,11 @@ import {
   Platform,
   Alert,
 } from 'react-native';
-import { Card, Button, ProgressBar, Switch, TextInput, Dialog, Portal, Chip, Avatar } from 'react-native-paper';
+import { Card, Button, ProgressBar, Switch, TextInput, Dialog, Portal, Chip, Avatar, HelperText } from 'react-native-paper';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { ChildContext } from '../context/ChildContext';
 import apiClient, { formatApiError } from '../api/client';
+import { parsePositiveNumber } from '../utils/validation';
 
 export default function WaterTrackerScreen({ navigation }) {
   const { activeChild, isLoading: childLoading } = useContext(ChildContext);
@@ -22,6 +23,7 @@ export default function WaterTrackerScreen({ navigation }) {
   const [loading, setLoading] = useState(false);
   const [logging, setLogging] = useState(false);
   const [customAmount, setCustomAmount] = useState('200');
+  const [customError, setCustomError] = useState('');
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
@@ -29,6 +31,7 @@ export default function WaterTrackerScreen({ navigation }) {
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [reminderInterval, setReminderInterval] = useState('2');
   const [targetGoal, setTargetGoal] = useState('1500');
+  const [settingsError, setSettingsError] = useState('');
   const [activeReminderAlert, setActiveReminderAlert] = useState(null);
 
   // Animation for water bottle height
@@ -199,13 +202,24 @@ export default function WaterTrackerScreen({ navigation }) {
   };
 
   const handleLogWater = async (amount) => {
-    if (!activeChild || !amount) return;
+    if (!activeChild) return;
+    const { value: parsedAmount, error: amountErr } = parsePositiveNumber(amount, 'Water amount (ml)', {
+      min: 10,
+      max: 3000,
+    });
+    if (amountErr) {
+      setCustomError(amountErr);
+      if (!showCustomModal) Alert.alert('Invalid Amount', amountErr);
+      return;
+    }
+
+    setCustomError('');
     setLogging(true);
 
     try {
       await apiClient.post('/water/log', {
         child_id: activeChild.child_id,
-        amount_ml: parseInt(amount, 10),
+        amount_ml: Math.round(parsedAmount),
       });
 
       const updatedResp = await apiClient.get(`/water/${activeChild.child_id}`);
@@ -235,12 +249,31 @@ export default function WaterTrackerScreen({ navigation }) {
 
   const handleSaveSettings = async () => {
     if (!activeChild) return;
+    const { value: parsedTarget, error: targetErr } = parsePositiveNumber(targetGoal, 'Daily target (ml)', {
+      min: 250,
+      max: 5000,
+    });
+    if (targetErr) {
+      setSettingsError(targetErr);
+      return;
+    }
+
+    const { value: parsedInterval, error: intervalErr } = parsePositiveNumber(reminderInterval, 'Reminder interval (hours)', {
+      min: 1,
+      max: 12,
+    });
+    if (intervalErr) {
+      setSettingsError(intervalErr);
+      return;
+    }
+
+    setSettingsError('');
     try {
       await apiClient.post('/water/goal', {
         child_id: activeChild.child_id,
-        daily_target_ml: parseInt(targetGoal, 10) || 1500,
+        daily_target_ml: Math.round(parsedTarget),
         reminder_enabled: reminderEnabled,
-        reminder_interval_hours: parseInt(reminderInterval, 10) || 2,
+        reminder_interval_hours: Math.round(parsedInterval),
         start_time: '08:00',
         end_time: '20:00',
       });
@@ -493,20 +526,25 @@ export default function WaterTrackerScreen({ navigation }) {
 
       {/* Custom Amount Modal */}
       <Portal>
-        <Dialog visible={showCustomModal} onDismiss={() => setShowCustomModal(false)}>
+        <Dialog visible={showCustomModal} onDismiss={() => { setShowCustomModal(false); setCustomError(''); }}>
           <Dialog.Title>Log Custom Water Intake</Dialog.Title>
           <Dialog.Content>
             <TextInput
               label="Water Amount (ml)"
               value={customAmount}
-              onChangeText={setCustomAmount}
+              onChangeText={(val) => {
+                setCustomAmount(val);
+                if (customError) setCustomError('');
+              }}
               keyboardType="numeric"
               mode="outlined"
+              error={Boolean(customError)}
             />
+            {customError ? <HelperText type="error" visible={true}>{customError}</HelperText> : null}
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setShowCustomModal(false)}>Cancel</Button>
-            <Button onPress={() => handleLogWater(customAmount)} loading={logging}>
+            <Button onPress={() => { setShowCustomModal(false); setCustomError(''); }}>Cancel</Button>
+            <Button onPress={() => handleLogWater(customAmount)} loading={logging} disabled={logging}>
               Add Water
             </Button>
           </Dialog.Actions>
@@ -515,13 +553,16 @@ export default function WaterTrackerScreen({ navigation }) {
 
       {/* Settings & Reminder Modal */}
       <Portal>
-        <Dialog visible={showSettingsModal} onDismiss={() => setShowSettingsModal(false)}>
+        <Dialog visible={showSettingsModal} onDismiss={() => { setShowSettingsModal(false); setSettingsError(''); }}>
           <Dialog.Title>Water & Reminder Settings</Dialog.Title>
           <Dialog.Content>
             <TextInput
               label="Daily Target (ml)"
               value={targetGoal}
-              onChangeText={setTargetGoal}
+              onChangeText={(val) => {
+                setTargetGoal(val);
+                if (settingsError) setSettingsError('');
+              }}
               keyboardType="numeric"
               mode="outlined"
               style={{ marginBottom: 12 }}
@@ -529,11 +570,15 @@ export default function WaterTrackerScreen({ navigation }) {
             <TextInput
               label="Reminder Interval (Hours)"
               value={reminderInterval}
-              onChangeText={setReminderInterval}
+              onChangeText={(val) => {
+                setReminderInterval(val);
+                if (settingsError) setSettingsError('');
+              }}
               keyboardType="numeric"
               mode="outlined"
               style={{ marginBottom: 12 }}
             />
+            {settingsError ? <HelperText type="error" visible={true}>{settingsError}</HelperText> : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={{ fontSize: 15, color: '#333' }}>Enable Reminders</Text>
               <Switch

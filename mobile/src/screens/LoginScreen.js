@@ -8,6 +8,7 @@ import { isValidEmail } from '../utils/validation';
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const { login } = useContext(AuthContext);
@@ -62,6 +63,8 @@ export default function LoginScreen({ navigation }) {
           mode="outlined"
           keyboardType="email-address"
           autoCapitalize="none"
+          autoComplete="email"
+          returnKeyType="next"
           style={styles.input}
         />
 
@@ -73,7 +76,15 @@ export default function LoginScreen({ navigation }) {
             if (error) setError('');
           }}
           mode="outlined"
-          secureTextEntry
+          secureTextEntry={!showPassword}
+          returnKeyType="done"
+          onSubmitEditing={handleLogin}
+          right={
+            <TextInput.Icon
+              icon={showPassword ? 'eye-off' : 'eye'}
+              onPress={() => setShowPassword((prev) => !prev)}
+            />
+          }
           style={styles.input}
         />
         
