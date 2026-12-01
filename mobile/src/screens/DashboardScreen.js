@@ -119,61 +119,76 @@ export default function DashboardScreen({ navigation }) {
 
           {/* Nutrition Card */}
           <Card style={metricCardStyle}>
-            <Card.Title
-              title="Today's Nutrition"
-              titleStyle={{ fontSize: 13, fontWeight: 'bold' }}
-              left={(props) => <Avatar.Icon {...props} icon="food-apple" size={40} style={{ backgroundColor: '#FFE0B2' }} color="#E65100" />}
-            />
-            <Card.Content>
-              <Text style={styles.statText}>{summary?.today_calories || 0} <Text style={{ fontSize: 13, fontWeight: 'normal' }}>kcal</Text></Text>
-              <Text style={styles.statSubText}>WHO Target: {summary?.target_calories || 1500} kcal</Text>
-              <Text style={[styles.statSubText, { color: '#1565C0', marginTop: 2 }]}>
-                Protein: {summary?.today_protein || 0}/{summary?.target_protein || 25}g
-              </Text>
-            </Card.Content>
-            <Card.Actions>
-              <Button compact onPress={() => navigation.navigate('Nutrition')}>View Diet</Button>
-            </Card.Actions>
+            <View style={styles.cardInner}>
+              <View>
+                <Card.Title
+                  title="Today's Nutrition"
+                  titleNumberOfLines={2}
+                  titleStyle={styles.metricTitle}
+                  left={(props) => <Avatar.Icon {...props} icon="food-apple" size={40} style={{ backgroundColor: '#FFE0B2' }} color="#E65100" />}
+                />
+                <Card.Content>
+                  <Text style={styles.statText}>{summary?.today_calories || 0} <Text style={styles.statUnit}>kcal</Text></Text>
+                  <Text style={styles.statSubText}>WHO Target: {summary?.target_calories || 1500} kcal</Text>
+                  <Text style={[styles.statSubText, { color: '#1565C0', marginTop: 2 }]}>
+                    Protein: {summary?.today_protein || 0}/{summary?.target_protein || 25}g
+                  </Text>
+                </Card.Content>
+              </View>
+              <Card.Actions style={styles.cardActions}>
+                <Button compact onPress={() => navigation.navigate('Nutrition')}>View Diet</Button>
+              </Card.Actions>
+            </View>
           </Card>
 
           {/* Water Intake Card */}
           <Card style={metricCardStyle}>
-            <Card.Title
-              title="Water Tracker"
-              titleStyle={{ fontSize: 13, fontWeight: 'bold' }}
-              left={(props) => <Avatar.Icon {...props} icon="water" size={40} style={{ backgroundColor: '#E1F5FE' }} color="#0288D1" />}
-            />
-            <Card.Content>
-              <Text style={styles.statText}>{summary?.today_water_ml || 0} <Text style={{ fontSize: 13, fontWeight: 'normal' }}>ml</Text></Text>
-              <Text style={styles.statSubText}>Goal: {summary?.target_water_ml || 1500} ml</Text>
-            </Card.Content>
-            <Card.Actions>
-              <Button compact onPress={() => navigation.navigate('Water Tracker')}>Tracker</Button>
-            </Card.Actions>
+            <View style={styles.cardInner}>
+              <View>
+                <Card.Title
+                  title="Water Tracker"
+                  titleNumberOfLines={2}
+                  titleStyle={styles.metricTitle}
+                  left={(props) => <Avatar.Icon {...props} icon="water" size={40} style={{ backgroundColor: '#E1F5FE' }} color="#0288D1" />}
+                />
+                <Card.Content>
+                  <Text style={styles.statText}>{summary?.today_water_ml || 0} <Text style={styles.statUnit}>ml</Text></Text>
+                  <Text style={styles.statSubText}>Goal: {summary?.target_water_ml || 1500} ml</Text>
+                </Card.Content>
+              </View>
+              <Card.Actions style={styles.cardActions}>
+                <Button compact onPress={() => navigation.navigate('Water Tracker')}>Tracker</Button>
+              </Card.Actions>
+            </View>
           </Card>
 
           {/* Growth Card */}
           <Card style={metricCardStyle}>
-            <Card.Title
-              title="WHO Growth Status"
-              titleStyle={{ fontSize: 13, fontWeight: 'bold' }}
-              left={(props) => <Avatar.Icon {...props} icon="chart-line" size={40} style={{ backgroundColor: '#E3F2FD' }} color="#1565C0" />}
-            />
-            <Card.Content>
-              <Text style={styles.statText}>{summary?.latest_bmi || '--'} <Text style={{ fontSize: 13, fontWeight: 'normal' }}>BMI</Text></Text>
-              {summary?.who_status ? (
-                <View style={[styles.whoStatusBadge, { backgroundColor: (summary.who_badge_color || '#2E7D32') + '15', borderColor: summary.who_badge_color || '#2E7D32' }]}>
-                  <Text style={[styles.whoStatusText, { color: summary.who_badge_color || '#2E7D32' }]} numberOfLines={1}>
-                    {summary.who_status}
-                  </Text>
-                </View>
-              ) : (
-                <Text style={styles.statSubText}>{summary?.latest_bmi ? 'WHO Standard Evaluated' : 'No records yet'}</Text>
-              )}
-            </Card.Content>
-            <Card.Actions>
-              <Button compact onPress={() => navigation.navigate('Growth')}>Growth Chart</Button>
-            </Card.Actions>
+            <View style={styles.cardInner}>
+              <View>
+                <Card.Title
+                  title="WHO Growth Status"
+                  titleNumberOfLines={2}
+                  titleStyle={styles.metricTitle}
+                  left={(props) => <Avatar.Icon {...props} icon="chart-line" size={40} style={{ backgroundColor: '#E3F2FD' }} color="#1565C0" />}
+                />
+                <Card.Content>
+                  <Text style={styles.statText}>{summary?.latest_bmi || '--'} <Text style={styles.statUnit}>BMI</Text></Text>
+                  {summary?.who_status ? (
+                    <View style={[styles.whoStatusBadge, { backgroundColor: (summary.who_badge_color || '#2E7D32') + '15', borderColor: summary.who_badge_color || '#2E7D32' }]}>
+                      <Text style={[styles.whoStatusText, { color: summary.who_badge_color || '#2E7D32' }]} numberOfLines={1}>
+                        {summary.who_status}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.statSubText}>{summary?.latest_bmi ? 'WHO Standard Evaluated' : 'No records yet'}</Text>
+                  )}
+                </Card.Content>
+              </View>
+              <Card.Actions style={styles.cardActions}>
+                <Button compact onPress={() => navigation.navigate('Growth')}>Growth Chart</Button>
+              </Card.Actions>
+            </View>
           </Card>
 
           {/* Insight Card */}
@@ -216,9 +231,13 @@ const styles = StyleSheet.create({
   errorContent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   errorText: { flex: 1, color: '#B71C1C', fontSize: 13 },
   cardsContainer: { paddingHorizontal: 15, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 },
-  card: { width: '48%', marginBottom: 4, backgroundColor: '#FFF', borderRadius: 12 },
+  card: { width: '48%', marginBottom: 4, backgroundColor: '#FFF', borderRadius: 14, borderWidth: 1, borderColor: '#ECEFF1', elevation: 2 },
   cardFullWidth: { width: '100%' },
+  cardInner: { flex: 1, justifyContent: 'space-between' },
+  metricTitle: { fontSize: 13, fontWeight: 'bold', lineHeight: 17 },
+  cardActions: { justifyContent: 'flex-end', paddingTop: 4 },
   statText: { fontSize: 24, fontWeight: 'bold', color: '#333' },
+  statUnit: { fontSize: 13, fontWeight: 'normal', color: '#666' },
   statSubText: { fontSize: 12, color: '#888', marginTop: 5 },
   insightText: { fontSize: 14, color: '#444', lineHeight: 20, fontStyle: 'italic' },
   voiceBannerText: { fontSize: 14, color: '#2E7D32', lineHeight: 20 },

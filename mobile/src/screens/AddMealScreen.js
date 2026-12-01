@@ -137,6 +137,16 @@ export default function AddMealScreen({ route, navigation }) {
                 {Number(item.protein || 0)}g protein
               </Text>
             </View>
+            <View style={[styles.macroBadge, { backgroundColor: '#F3E5F5' }]}>
+              <Text style={[styles.macroText, { color: '#6A1B9A' }]}>
+                {Number(item.carbohydrates || 0)}g carbs
+              </Text>
+            </View>
+            <View style={[styles.macroBadge, { backgroundColor: '#E8F5E9' }]}>
+              <Text style={[styles.macroText, { color: '#2E7D32' }]}>
+                {Number(item.fat || 0)}g fat
+              </Text>
+            </View>
           </View>
         </View>
         <Button
@@ -306,8 +316,10 @@ const styles = StyleSheet.create({
   foodCard: {
     marginBottom: 10,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    elevation: 1,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#ECEFF1',
+    elevation: 2,
   },
   foodCardRow: {
     flexDirection: 'row',
