@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet, Text, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { TextInput, Button, HelperText } from 'react-native-paper';
 import apiClient, { formatApiError } from '../api/client';
+import { isValidEmail } from '../utils/validation';
 
 export default function RegisterScreen({ navigation }) {
   const [name, setName] = useState('');
@@ -12,26 +13,44 @@ export default function RegisterScreen({ navigation }) {
   const [error, setError] = useState('');
 
   const handleRegister = async () => {
-    if (!name || !email || !password || !confirmPassword) {
-      setError('Please fill in all fields');
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedName || !trimmedEmail || !password || !confirmPassword) {
+      setError('Please fill in all fields.');
       return;
     }
-    
+
+    if (trimmedName.length < 2) {
+      setError('Full name must be at least 2 characters.');
+      return;
+    }
+
+    if (!isValidEmail(trimmedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long.');
+      return;
+    }
+
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError('Passwords do not match.');
       return;
     }
-    
+
     setLoading(true);
     setError('');
-    
+
     try {
       await apiClient.post('/auth/register', {
-        name,
-        email,
+        name: trimmedName,
+        email: trimmedEmail,
         password
       });
-      
+
       // Navigate to login after successful registration
       navigation.navigate('Login');
     } catch (err) {
@@ -42,17 +61,20 @@ export default function RegisterScreen({ navigation }) {
   };
 
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
       <ScrollView contentContainerStyle={styles.scrollContainer}>
         <Text style={styles.header}>Create Account</Text>
-        
+
         <TextInput
           label="Full Name"
           value={name}
-          onChangeText={setName}
+          onChangeText={(val) => {
+            setName(val);
+            if (error) setError('');
+          }}
           mode="outlined"
           style={styles.input}
         />
@@ -60,17 +82,23 @@ export default function RegisterScreen({ navigation }) {
         <TextInput
           label="Email"
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(val) => {
+            setEmail(val);
+            if (error) setError('');
+          }}
           mode="outlined"
           keyboardType="email-address"
           autoCapitalize="none"
           style={styles.input}
         />
-        
+
         <TextInput
           label="Password"
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(val) => {
+            setPassword(val);
+            if (error) setError('');
+          }}
           mode="outlined"
           secureTextEntry
           style={styles.input}
@@ -79,7 +107,10 @@ export default function RegisterScreen({ navigation }) {
         <TextInput
           label="Confirm Password"
           value={confirmPassword}
-          onChangeText={setConfirmPassword}
+          onChangeText={(val) => {
+            setConfirmPassword(val);
+            if (error) setError('');
+          }}
           mode="outlined"
           secureTextEntry
           style={styles.input}

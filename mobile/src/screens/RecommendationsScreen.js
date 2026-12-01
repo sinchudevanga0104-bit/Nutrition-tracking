@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { View, StyleSheet, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { Card, Button, Avatar } from 'react-native-paper';
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { ChildContext } from '../context/ChildContext';
-import apiClient from '../api/client';
+import apiClient, { formatApiError } from '../api/client';
 
 export default function RecommendationsScreen() {
   const { activeChild, isLoading: childLoading } = useContext(ChildContext);
@@ -10,6 +11,7 @@ export default function RecommendationsScreen() {
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (activeChild) {
@@ -19,11 +21,12 @@ export default function RecommendationsScreen() {
 
   const fetchRecommendations = async () => {
     setLoading(true);
+    setError('');
     try {
       const response = await apiClient.get(`/recommendations/${activeChild.child_id}`);
       setRecommendations(response.data);
     } catch (e) {
-      console.log('Error fetching recommendations', e);
+      setError(formatApiError(e, 'Unable to load AI insights. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -31,11 +34,12 @@ export default function RecommendationsScreen() {
 
   const generateNewInsights = async () => {
     setGenerating(true);
+    setError('');
     try {
       await apiClient.post(`/recommendations/${activeChild.child_id}/generate`);
       await fetchRecommendations(); // Refresh list after generation
     } catch (e) {
-      console.log('Error generating recommendations', e);
+      setError(formatApiError(e, 'Failed to generate new insights. Please try again.'));
     } finally {
       setGenerating(false);
     }
@@ -85,8 +89,23 @@ export default function RecommendationsScreen() {
         </Button>
       </View>
 
+      {error ? (
+        <Card style={styles.errorCard}>
+          <Card.Content style={styles.errorContent}>
+            <Icon name="alert-circle-outline" size={22} color="#D32F2F" />
+            <Text style={styles.errorText}>{error}</Text>
+            <Button compact mode="outlined" textColor="#D32F2F" onPress={fetchRecommendations}>
+              Retry
+            </Button>
+          </Card.Content>
+        </Card>
+      ) : null}
+
       {loading ? (
-        <ActivityIndicator size="small" color="#2E7D32" style={{margin: 20}} />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color="#2E7D32" />
+          <Text style={styles.loadingText}>Loading AI insights...</Text>
+        </View>
       ) : recommendations.length > 0 ? (
         recommendations.map((rec) => (
           <Card key={rec.recommendation_id} style={styles.card}>
@@ -120,6 +139,10 @@ export default function RecommendationsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5F5' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  loadingText: { marginTop: 10, fontSize: 14, color: '#666' },
+  errorCard: { marginHorizontal: 15, marginBottom: 10, backgroundColor: '#FFEBEE', borderRadius: 10 },
+  errorContent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  errorText: { flex: 1, color: '#B71C1C', fontSize: 13 },
   emptyText: { fontSize: 16, color: '#666', textAlign: 'center', marginVertical: 20 },
   headerContainer: { padding: 15, backgroundColor: '#FFF', marginBottom: 10, alignItems: 'center' },
   header: { fontSize: 20, fontWeight: 'bold', color: '#333', marginBottom: 10 },

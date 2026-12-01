@@ -3,6 +3,7 @@ import { View, StyleSheet, Text, KeyboardAvoidingView, Platform } from 'react-na
 import { TextInput, Button, HelperText } from 'react-native-paper';
 import { AuthContext } from '../context/AuthContext';
 import apiClient, { formatApiError } from '../api/client';
+import { isValidEmail } from '../utils/validation';
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
@@ -12,20 +13,26 @@ export default function LoginScreen({ navigation }) {
   const { login } = useContext(AuthContext);
 
   const handleLogin = async () => {
-    if (!email || !password) {
-      setError('Please fill in all fields');
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setError('Please fill in all fields.');
       return;
     }
-    
+
+    if (!isValidEmail(trimmedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
     setLoading(true);
     setError('');
-    
+
     try {
       const response = await apiClient.post('/auth/login', {
-        email,
+        email: trimmedEmail,
         password
       });
-      
+
       if (response.data && response.data.access_token) {
         await login(response.data.access_token);
         // AuthNavigator will automatically unmount because token is present
@@ -38,27 +45,33 @@ export default function LoginScreen({ navigation }) {
   };
 
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
       <View style={styles.formContainer}>
         <Text style={styles.header}>Welcome Back</Text>
-        
+
         <TextInput
           label="Email"
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(val) => {
+            setEmail(val);
+            if (error) setError('');
+          }}
           mode="outlined"
           keyboardType="email-address"
           autoCapitalize="none"
           style={styles.input}
         />
-        
+
         <TextInput
           label="Password"
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(val) => {
+            setPassword(val);
+            if (error) setError('');
+          }}
           mode="outlined"
           secureTextEntry
           style={styles.input}

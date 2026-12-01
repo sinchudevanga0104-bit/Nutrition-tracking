@@ -5,6 +5,7 @@ import { LineChart } from 'react-native-chart-kit';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { ChildContext } from '../context/ChildContext';
 import apiClient, { formatApiError } from '../api/client';
+import { validatePastOrTodayDate, parsePositiveNumber } from '../utils/validation';
 
 export default function GrowthScreen() {
   const { activeChild, isLoading: childLoading } = useContext(ChildContext);
@@ -12,6 +13,7 @@ export default function GrowthScreen() {
   const [records, setRecords] = useState([]);
   const [whoAssessment, setWhoAssessment] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [fetchError, setFetchError] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   
@@ -28,6 +30,7 @@ export default function GrowthScreen() {
 
   const fetchRecords = async () => {
     setLoading(true);
+    setFetchError('');
     try {
       const [recordsRes, whoRes] = await Promise.all([
         apiClient.get(`/growth/${activeChild.child_id}`),
@@ -36,27 +39,40 @@ export default function GrowthScreen() {
       setRecords(recordsRes.data || []);
       setWhoAssessment(whoRes.data || null);
     } catch (e) {
-      console.log('Error fetching growth records', e);
+      setFetchError(formatApiError(e, 'Unable to load growth history. Please try again.'));
     } finally {
       setLoading(false);
     }
   };
 
   const handleAddRecord = async () => {
-    if (!height || !weight || !recordDate) {
-      setError('Please fill in all fields');
+    const { value: parsedHeight, error: hErr } = parsePositiveNumber(height, 'Height (cm)', { min: 30, max: 250 });
+    if (hErr) {
+      setError(hErr);
       return;
     }
-    
+
+    const { value: parsedWeight, error: wErr } = parsePositiveNumber(weight, 'Weight (kg)', { min: 1, max: 200 });
+    if (wErr) {
+      setError(wErr);
+      return;
+    }
+
+    const dateErr = validatePastOrTodayDate(recordDate, 'Record date');
+    if (dateErr) {
+      setError(dateErr);
+      return;
+    }
+
     setSaving(true);
     setError('');
     
     try {
       await apiClient.post('/growth/', {
         child_id: activeChild.child_id,
-        record_date: recordDate,
-        height: parseFloat(height),
-        weight: parseFloat(weight)
+        record_date: recordDate.trim(),
+        height: parsedHeight,
+        weight: parsedWeight
       });
       
       setHeight('');
@@ -210,8 +226,23 @@ export default function GrowthScreen() {
         </Card.Content>
       </Card>
 
+      {fetchError ? (
+        <Card style={styles.errorCard}>
+          <Card.Content style={styles.errorContent}>
+            <Icon name="alert-circle-outline" size={22} color="#D32F2F" />
+            <Text style={styles.errorText}>{fetchError}</Text>
+            <Button compact mode="outlined" textColor="#D32F2F" onPress={fetchRecords}>
+              Retry
+            </Button>
+          </Card.Content>
+        </Card>
+      ) : null}
+
       {loading ? (
-        <ActivityIndicator size="small" color="#2E7D32" style={{ margin: 20 }} />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color="#2E7D32" />
+          <Text style={styles.loadingText}>Loading growth records...</Text>
+        </View>
       ) : records.length > 0 ? (
         <>
           {/* Chart with WHO Curve Overlay */}
@@ -288,6 +319,10 @@ export default function GrowthScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5F5' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  loadingText: { marginTop: 10, fontSize: 14, color: '#666' },
+  errorCard: { marginHorizontal: 15, marginBottom: 15, backgroundColor: '#FFEBEE', borderRadius: 10 },
+  errorContent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  errorText: { flex: 1, color: '#B71C1C', fontSize: 13 },
   emptyText: { fontSize: 16, color: '#666', textAlign: 'center', marginVertical: 20 },
   whoCard: {
     margin: 15,

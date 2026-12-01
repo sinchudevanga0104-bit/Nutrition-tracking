@@ -1,37 +1,48 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useRef } from 'react';
 import { View, StyleSheet, Text, FlatList, ActivityIndicator, Alert } from 'react-native';
-import { Searchbar, List, Button, Dialog, Portal, TextInput } from 'react-native-paper';
+import { Searchbar, Card, Button, Dialog, Portal, TextInput, HelperText, Chip } from 'react-native-paper';
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { ChildContext } from '../context/ChildContext';
-import apiClient from '../api/client';
+import apiClient, { formatApiError } from '../api/client';
+import { parsePositiveNumber } from '../utils/validation';
 
 export default function AddMealScreen({ route, navigation }) {
   const { mealType, mealDate } = route.params;
   const { activeChild } = useContext(ChildContext);
-  
+
   const [searchQuery, setSearchQuery] = useState('');
   const [foods, setFoods] = useState([]);
   const [loading, setLoading] = useState(false);
-  
+  const [error, setError] = useState('');
+
   // Dialog state
   const [selectedFood, setSelectedFood] = useState(null);
   const [quantity, setQuantity] = useState('1');
+  const [quantityError, setQuantityError] = useState('');
   const [dialogVisible, setDialogVisible] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const searchTimeoutRef = useRef(null);
+
   useEffect(() => {
-    // Fetch initial list of foods
     fetchFoods('');
+    return () => {
+      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    };
   }, []);
 
   const fetchFoods = async (query) => {
     setLoading(true);
+    setError('');
     try {
+      const trimmed = query.trim();
       const response = await apiClient.get('/meals/foods', {
-        params: query ? { query } : {}
+        params: trimmed ? { query: trimmed } : {},
       });
-      setFoods(response.data);
+      setFoods(Array.isArray(response.data) ? response.data : []);
     } catch (e) {
-      console.log('Error fetching foods', e);
+      setError(formatApiError(e, 'Unable to load food list. Please check your connection.'));
+      setFoods([]);
     } finally {
       setLoading(false);
     }
@@ -39,125 +50,231 @@ export default function AddMealScreen({ route, navigation }) {
 
   const handleSearch = (query) => {
     setSearchQuery(query);
-    // Debounce this in a real app
-    if (query.length > 2 || query.length === 0) {
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    searchTimeoutRef.current = setTimeout(() => {
       fetchFoods(query);
-    }
+    }, 250);
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    fetchFoods('');
   };
 
   const openDialog = (food) => {
     setSelectedFood(food);
     setQuantity('1');
+    setQuantityError('');
     setDialogVisible(true);
   };
 
   const handleAddToMeal = async () => {
     if (!selectedFood) return;
-    
-    const parsedQty = parseFloat(quantity);
-    if (isNaN(parsedQty) || parsedQty <= 0) {
-      Alert.alert('Invalid Quantity', 'Please enter a valid serving quantity greater than 0.');
+
+    const { value: parsedQty, error: qtyErr } = parsePositiveNumber(quantity, 'Quantity', {
+      min: 0.25,
+      max: 50,
+    });
+    if (qtyErr) {
+      setQuantityError(qtyErr);
       return;
     }
 
     if (!activeChild?.child_id) {
-      Alert.alert('Error', 'No active child selected.');
+      Alert.alert('No Child Selected', 'Please select a child profile first.');
       return;
     }
-    
+
     setSaving(true);
+    setQuantityError('');
     try {
-      // 1. Create the meal if it doesn't exist (backend handles "get or create")
       const mealRes = await apiClient.post('/meals/', {
         child_id: activeChild.child_id,
         meal_type: mealType,
-        meal_date: mealDate
+        meal_date: mealDate,
       });
-      
+
       const mealId = mealRes.data.meal_id;
-      
-      // 2. Add the item to the meal
+
       await apiClient.post(`/meals/${mealId}/items`, {
         food_id: selectedFood.food_id,
-        quantity: parsedQty
+        quantity: parsedQty,
       });
-      
+
       setDialogVisible(false);
-      navigation.goBack(); // Go back to nutrition screen
+      navigation.goBack();
     } catch (e) {
-      console.log('Error saving meal item', e);
-      Alert.alert('Error', e.response?.data?.detail || 'Failed to save food item. Please try again.');
+      setQuantityError(formatApiError(e, 'Failed to save food item. Please try again.'));
     } finally {
       setSaving(false);
     }
   };
 
   const renderFood = ({ item }) => (
-    <List.Item
-      title={item.food_name}
-      description={`${item.serving_size} • ${item.calories} kcal • ${item.protein}g protein`}
-      right={props => <Button onPress={() => openDialog(item)}>Add</Button>}
-      style={styles.listItem}
-    />
+    <Card style={styles.foodCard} mode="elevated">
+      <View style={styles.foodCardRow}>
+        <View style={styles.foodInfoCol}>
+          <View style={styles.foodTitleRow}>
+            <Text style={styles.foodTitle} numberOfLines={2}>
+              {item.food_name}
+            </Text>
+            {item.category ? (
+              <Chip compact style={styles.categoryChip} textStyle={styles.categoryChipText}>
+                {item.category}
+              </Chip>
+            ) : null}
+          </View>
+          <Text style={styles.servingText}>{item.serving_size}</Text>
+          <View style={styles.macroRow}>
+            <View style={[styles.macroBadge, { backgroundColor: '#FFF3E0' }]}>
+              <Text style={[styles.macroText, { color: '#E65100' }]}>
+                {Math.round(Number(item.calories || 0))} kcal
+              </Text>
+            </View>
+            <View style={[styles.macroBadge, { backgroundColor: '#E3F2FD' }]}>
+              <Text style={[styles.macroText, { color: '#1565C0' }]}>
+                {Number(item.protein || 0)}g protein
+              </Text>
+            </View>
+          </View>
+        </View>
+        <Button
+          mode="contained-tonal"
+          compact
+          icon="plus"
+          buttonColor="#E8F5E9"
+          textColor="#2E7D32"
+          style={styles.addBtn}
+          onPress={() => openDialog(item)}
+        >
+          Add
+        </Button>
+      </View>
+    </Card>
   );
+
+  const renderEmptyState = () => {
+    if (error) {
+      return (
+        <View style={styles.emptyState}>
+          <Icon name="alert-circle-outline" size={44} color="#D32F2F" />
+          <Text style={styles.emptyTitle}>Could Not Load Foods</Text>
+          <Text style={styles.emptySubtitle}>{error}</Text>
+          <Button
+            mode="contained"
+            buttonColor="#2E7D32"
+            icon="refresh"
+            style={styles.emptyActionBtn}
+            onPress={() => fetchFoods(searchQuery)}
+          >
+            Retry
+          </Button>
+        </View>
+      );
+    }
+
+    const trimmed = searchQuery.trim();
+    return (
+      <View style={styles.emptyState}>
+        <Icon name={trimmed ? 'food-off-outline' : 'silverware-fork-knife'} size={48} color="#81C784" />
+        <Text style={styles.emptyTitle}>
+          {trimmed ? `No foods matching "${trimmed}"` : 'No Foods Available'}
+        </Text>
+        <Text style={styles.emptySubtitle}>
+          {trimmed
+            ? 'Try a different keyword (like "idli", "rice", or "milk") or scan a packaged food barcode.'
+            : 'The food list is currently empty. Pull or tap refresh to try again.'}
+        </Text>
+        {trimmed ? (
+          <Button
+            mode="outlined"
+            textColor="#2E7D32"
+            style={styles.emptyActionBtn}
+            onPress={handleClearSearch}
+          >
+            Clear Search
+          </Button>
+        ) : null}
+      </View>
+    );
+  };
 
   return (
     <View style={styles.container}>
-      <View style={styles.headerRow}>
-        <Text style={styles.header}>Add to {mealType}</Text>
-        <Button
-          mode="contained-tonal"
-          icon="camera-outline"
-          buttonColor="#E8F5E9"
-          textColor="#2E7D32"
-          style={styles.scanBtn}
-          onPress={() =>
-            navigation.navigate('ScannerScreen', {
-              mealType,
-              onSelectFood: (food) => openDialog(food),
-            })
-          }
-        >
-          Scan Food
-        </Button>
-      </View>
-      
-      <Searchbar
-        placeholder="Search for food..."
-        onChangeText={handleSearch}
-        value={searchQuery}
-        style={styles.searchbar}
-      />
+      <View style={styles.innerContainer}>
+        <View style={styles.headerRow}>
+          <Text style={styles.header}>Add to {mealType}</Text>
+          <Button
+            mode="contained-tonal"
+            icon="camera-outline"
+            buttonColor="#E8F5E9"
+            textColor="#2E7D32"
+            style={styles.scanBtn}
+            onPress={() =>
+              navigation.navigate('ScannerScreen', {
+                mealType,
+                onSelectFood: (food) => openDialog(food),
+              })
+            }
+          >
+            Scan Food
+          </Button>
+        </View>
 
-      
-      {loading ? (
-        <ActivityIndicator size="large" color="#2E7D32" style={{marginTop: 50}} />
-      ) : (
-        <FlatList
-          data={foods}
-          keyExtractor={(item) => item.food_id.toString()}
-          renderItem={renderFood}
+        <Searchbar
+          placeholder="Search for food (e.g. Idli, Dal, Milk)..."
+          onChangeText={handleSearch}
+          value={searchQuery}
+          onClearIconPress={handleClearSearch}
+          style={styles.searchbar}
         />
-      )}
+
+        {loading ? (
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="large" color="#2E7D32" />
+            <Text style={styles.loadingText}>Searching nutrition database...</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={foods}
+            keyExtractor={(item) => item.food_id.toString()}
+            renderItem={renderFood}
+            ListEmptyComponent={renderEmptyState}
+            contentContainerStyle={foods.length === 0 ? styles.emptyListContainer : styles.listContent}
+          />
+        )}
+      </View>
 
       <Portal>
-        <Dialog visible={dialogVisible} onDismiss={() => setDialogVisible(false)}>
+        <Dialog visible={dialogVisible} onDismiss={() => !saving && setDialogVisible(false)}>
           <Dialog.Title>Add {selectedFood?.food_name}</Dialog.Title>
           <Dialog.Content>
-            <Text style={{marginBottom: 10}}>Enter quantity (in servings):</Text>
+            <Text style={styles.dialogLabel}>Enter quantity (in servings):</Text>
             <TextInput
               label="Quantity"
               value={quantity}
-              onChangeText={setQuantity}
+              onChangeText={(val) => {
+                setQuantity(val);
+                if (quantityError) setQuantityError('');
+              }}
               keyboardType="numeric"
               mode="outlined"
+              error={Boolean(quantityError)}
             />
-            <Text style={{marginTop: 10, color: '#666'}}>
-              1 serving = {selectedFood?.serving_size}
+            {quantityError ? (
+              <HelperText type="error" visible={true}>
+                {quantityError}
+              </HelperText>
+            ) : null}
+            <Text style={styles.servingHint}>
+              1 serving = {selectedFood?.serving_size} ({Math.round(Number(selectedFood?.calories || 0))} kcal)
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setDialogVisible(false)} disabled={saving}>
+              Cancel
+            </Button>
             <Button onPress={handleAddToMeal} loading={saving} disabled={saving}>
               Add to Meal
             </Button>
@@ -169,11 +286,58 @@ export default function AddMealScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 15, marginTop: 15, marginBottom: 5 },
-  header: { fontSize: 20, fontWeight: 'bold', color: '#2E7D32' },
+  container: { flex: 1, backgroundColor: '#F5F5F5' },
+  innerContainer: { flex: 1, width: '100%', maxWidth: 820, alignSelf: 'center' },
+  headerRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 10,
+  },
+  header: { fontSize: 20, fontWeight: 'bold', color: '#2E7D32', flexShrink: 1 },
   scanBtn: { borderRadius: 20 },
-  searchbar: { marginHorizontal: 15, marginBottom: 15, backgroundColor: '#F5F5F5' },
-  listItem: { borderBottomWidth: 1, borderBottomColor: '#F0F0F0' }
+  searchbar: { marginHorizontal: 16, marginBottom: 12, backgroundColor: '#FFFFFF', elevation: 1 },
+  listContent: { paddingHorizontal: 16, paddingBottom: 28 },
+  emptyListContainer: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24 },
+  foodCard: {
+    marginBottom: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    elevation: 1,
+  },
+  foodCardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 14,
+    gap: 12,
+  },
+  foodInfoCol: { flex: 1, minWidth: 0 },
+  foodTitleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  foodTitle: { fontSize: 15, fontWeight: '700', color: '#222', flexShrink: 1 },
+  categoryChip: { backgroundColor: '#F1F8E9', height: 24 },
+  categoryChipText: { fontSize: 11, color: '#2E7D32', marginVertical: 0 },
+  servingText: { fontSize: 13, color: '#666', marginBottom: 8 },
+  macroRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  macroBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  macroText: { fontSize: 12, fontWeight: '600' },
+  addBtn: { borderRadius: 20, alignSelf: 'center' },
+  loadingBox: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
+  loadingText: { marginTop: 12, fontSize: 14, color: '#666' },
+  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40 },
+  emptyTitle: { fontSize: 17, fontWeight: '700', color: '#333', marginTop: 12, textAlign: 'center' },
+  emptySubtitle: { fontSize: 14, color: '#666', marginTop: 6, textAlign: 'center', lineHeight: 20 },
+  emptyActionBtn: { marginTop: 16, borderRadius: 20 },
+  dialogLabel: { marginBottom: 10, color: '#333' },
+  servingHint: { marginTop: 10, color: '#666', fontSize: 13 },
 });
-

@@ -3,6 +3,7 @@ import { View, StyleSheet, Text, ScrollView, TouchableOpacity } from 'react-nati
 import { TextInput, Button, RadioButton, HelperText, Chip, Card } from 'react-native-paper';
 import { ChildContext } from '../context/ChildContext';
 import apiClient, { formatApiError } from '../api/client';
+import { validatePastOrTodayDate, parsePositiveNumber } from '../utils/validation';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const FOOD_PREFERENCES = ['Vegetarian', 'Non-Veg', 'Eggetarian', 'Vegan'];
@@ -34,16 +35,38 @@ export default function AddChildScreen({ navigation }) {
   };
 
   const handleAddChild = async () => {
-    if (!name || !dob) {
+    const trimmedName = name.trim();
+    const trimmedDob = dob.trim();
+
+    if (!trimmedName || !trimmedDob) {
       setError('Name and Date of Birth are required.');
       return;
     }
-    
-    // Validate DOB format (YYYY-MM-DD)
-    const dobRegex = /^\d{4}-\d{2}-\d{2}$/;
-    if (!dobRegex.test(dob)) {
-      setError('Date of Birth must be in YYYY-MM-DD format.');
+
+    const dobErr = validatePastOrTodayDate(trimmedDob, 'Date of Birth');
+    if (dobErr) {
+      setError(dobErr);
       return;
+    }
+
+    let parsedHeight = null;
+    if (height.trim()) {
+      const { value, error: hErr } = parsePositiveNumber(height, 'Height (cm)', { min: 30, max: 250 });
+      if (hErr) {
+        setError(hErr);
+        return;
+      }
+      parsedHeight = value;
+    }
+
+    let parsedWeight = null;
+    if (weight.trim()) {
+      const { value, error: wErr } = parsePositiveNumber(weight, 'Weight (kg)', { min: 1, max: 200 });
+      if (wErr) {
+        setError(wErr);
+        return;
+      }
+      parsedWeight = value;
     }
 
     setLoading(true);
@@ -58,11 +81,11 @@ export default function AddChildScreen({ navigation }) {
 
     try {
       await apiClient.post('/children/', {
-        name,
-        dob,
+        name: trimmedName,
+        dob: trimmedDob,
         gender,
-        height: height ? parseFloat(height) : null,
-        weight: weight ? parseFloat(weight) : null,
+        height: parsedHeight,
+        weight: parsedWeight,
         blood_group: bloodGroup || null,
         food_preferences: foodPreference || null,
         food_allergies: finalAllergies,
