@@ -154,6 +154,7 @@ export default function NutritionScreen({ navigation }) {
           {hasItems ? (
             allItems.map((item, index) => {
               const itemCalories = item.food ? Math.round(parseFloat(item.food.calories) * parseFloat(item.quantity)) : 0;
+              const itemProtein = item.food ? (parseFloat(item.food.protein || 0) * parseFloat(item.quantity)).toFixed(1) : '0.0';
               const isDeleting = deletingItemId === item.item_id;
 
               return (
@@ -167,6 +168,9 @@ export default function NutritionScreen({ navigation }) {
                   <View style={styles.foodActions}>
                     <View style={styles.kcalBadge}>
                       <Text style={styles.kcalBadgeText}>{item.food ? itemCalories : 0} kcal</Text>
+                    </View>
+                    <View style={styles.proteinBadge}>
+                      <Text style={styles.proteinBadgeText}>{itemProtein}g P</Text>
                     </View>
                     {isDeleting ? (
                       <ActivityIndicator size="small" color="#D32F2F" style={styles.deleteButton} />
@@ -195,6 +199,8 @@ export default function NutritionScreen({ navigation }) {
 
   const totalCalories = Math.round(meals.reduce((sum, meal) => sum + parseFloat(meal.total_calories || 0), 0));
   const totalProtein = (meals.reduce((sum, meal) => sum + parseFloat(meal.total_protein || 0), 0)).toFixed(1);
+  const totalCarbs = Math.round(meals.reduce((sum, meal) => sum + parseFloat(meal.total_carbohydrates || 0), 0));
+  const totalFat = (meals.reduce((sum, meal) => sum + parseFloat(meal.total_fat || 0), 0)).toFixed(1);
 
   const goalCalories = whoTargets?.calories || 1350;
   const goalProtein = whoTargets?.protein || 19.0;
@@ -247,6 +253,18 @@ export default function NutritionScreen({ navigation }) {
 
             <Text style={styles.progressLabel}>Protein: {totalProtein} / {goalProtein} g</Text>
             <ProgressBar progress={Math.min(parseFloat(totalProtein) / goalProtein, 1)} color="#1565C0" style={styles.progressBar} />
+
+            <View style={styles.macroSummaryRow}>
+              <View style={styles.macroPill}>
+                <Text style={styles.macroPillText}>Carbs: {totalCarbs}g</Text>
+              </View>
+              <View style={styles.macroPill}>
+                <Text style={styles.macroPillText}>Fat: {totalFat}g</Text>
+              </View>
+              <View style={styles.macroPill}>
+                <Text style={styles.macroPillText}>Items: {totalLoggedItems}</Text>
+              </View>
+            </View>
           </Card.Content>
         </Card>
 
@@ -272,12 +290,32 @@ export default function NutritionScreen({ navigation }) {
             {!error && totalLoggedItems === 0 ? (
               <Card style={styles.emptyPlateCard}>
                 <Card.Content style={styles.emptyPlateContent}>
-                  <Icon name="silverware-clean" size={32} color="#2E7D32" />
+                  <Icon name="silverware-clean" size={34} color="#2E7D32" />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.emptyPlateTitle}>Your meal plate is empty for {selectedDate}</Text>
                     <Text style={styles.emptyPlateSubtitle}>
-                      Tap + Add on any meal below or use NutriVoice AI to log {activeChild.name}'s food.
+                      Start logging {activeChild.name}'s daily nutrition by adding a meal or speaking to NutriVoice AI.
                     </Text>
+                    <View style={styles.emptyPlateActions}>
+                      <Button
+                        compact
+                        mode="contained"
+                        buttonColor="#2E7D32"
+                        icon="plus"
+                        onPress={() => navigation.navigate('AddMeal', { mealType: 'Breakfast', mealDate: selectedDate })}
+                      >
+                        Log Breakfast
+                      </Button>
+                      <Button
+                        compact
+                        mode="outlined"
+                        textColor="#2E7D32"
+                        icon="microphone"
+                        onPress={() => navigation.navigate('Voice AI')}
+                      >
+                        Ask NutriVoice
+                      </Button>
+                    </View>
                   </View>
                 </Card.Content>
               </Card>
@@ -311,13 +349,17 @@ const styles = StyleSheet.create({
   whoSubtitle: { fontSize: 12, color: '#2E7D32', fontWeight: '600', marginBottom: 14 },
   progressLabel: { fontSize: 14, marginBottom: 5, color: '#555' },
   progressBar: { height: 8, borderRadius: 4, marginBottom: 15 },
+  macroSummaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
+  macroPill: { backgroundColor: '#F5F5F5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+  macroPillText: { fontSize: 12, color: '#444', fontWeight: '600' },
   errorCard: { marginHorizontal: 15, marginBottom: 15, backgroundColor: '#FFEBEE', borderRadius: 10 },
   errorContent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   errorText: { flex: 1, color: '#B71C1C', fontSize: 13 },
   emptyPlateCard: { marginHorizontal: 15, marginBottom: 15, backgroundColor: '#E8F5E9', borderRadius: 12, borderWidth: 1, borderColor: '#C8E6C9' },
-  emptyPlateContent: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  emptyPlateContent: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   emptyPlateTitle: { fontSize: 15, fontWeight: '700', color: '#1B5E20' },
   emptyPlateSubtitle: { fontSize: 13, color: '#2E7D32', marginTop: 2, lineHeight: 18 },
+  emptyPlateActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   mealCard: { marginHorizontal: 15, marginBottom: 14, backgroundColor: '#FFF', borderRadius: 12, elevation: 1 },
   mealTitle: { fontSize: 16, fontWeight: 'bold', color: '#333' },
   mealSubtitleActive: { color: '#2E7D32', fontWeight: '600', fontSize: 13 },
@@ -331,5 +373,7 @@ const styles = StyleSheet.create({
   foodActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   kcalBadge: { backgroundColor: '#FFF3E0', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   kcalBadgeText: { fontSize: 12, fontWeight: '600', color: '#E65100' },
+  proteinBadge: { backgroundColor: '#E3F2FD', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  proteinBadgeText: { fontSize: 12, fontWeight: '600', color: '#1565C0' },
   deleteButton: { padding: 6 },
 });
