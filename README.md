@@ -6,12 +6,12 @@ A full-stack **Child Nutrition & Growth Tracking Platform** built with **FastAPI
 
 ## Features
 
-- **Parent Authentication & Multi-Child Profiles**: JWT-based registration/login (`POST /auth/register`, `POST /auth/login`), child profile management with dietary preferences, allergies, blood group, and activity levels (`/children/`).
-- **Food Database & Meal Tracking**: Searchable food database (`/meals/foods`), barcode lookup (`/meals/foods/barcode/{barcode}`) with mobile scanner (`ScannerScreen`), daily meal logging across Breakfast, Lunch, Snacks, and Dinner, and calorie/protein progress against age-appropriate WHO/FAO daily targets (`/meals/who-targets/{child_id}`).
-- **WHO Growth Standards & Charts**: Height, weight, and BMI logging (`/growth/`) with WHO BMI-for-age Z-score and percentile evaluation (`/growth/{child_id}/who-assessment`) and multi-line comparison charts.
-- **Water & Hydration Tracker**: Daily water intake logging, goals, and hydration reminders (`/water/`).
+- **Parent Authentication & Multi-Child Profiles**: JWT-based registration/login (`POST /auth/register`, `POST /auth/login`) with client-side validation and password visibility toggles, plus child profile management with dietary preferences, allergies, blood group, and activity levels (`/children/`).
+- **Food Database, Search & Meal Tracking**: Debounced searchable food database (`/meals/foods`) with category filter chips, full macro badges (calories, protein, carbs, fat), barcode lookup (`/meals/foods/barcode/{barcode}`) with mobile scanner (`ScannerScreen`), daily meal plate tracking across Breakfast, Lunch, Snacks, and Dinner, actionable empty-plate prompts, and calorie/protein progress against age-appropriate WHO/FAO daily targets (`/meals/who-targets/{child_id}`).
+- **WHO Growth Standards & Charts**: Height, weight, and BMI logging (`/growth/`) with date/range validation, WHO BMI-for-age Z-score and percentile evaluation (`/growth/{child_id}/who-assessment`), and responsive multi-line comparison charts.
+- **Water & Hydration Tracker**: Daily water intake logging, customizable targets & reminder intervals (`/water/`), and validated quick/custom intake inputs.
 - **NutriVoice AI Assistant**: Conversational text (`/voice/assistant`) and audio upload (`/voice/audio-query`) assistant supporting meal logging, water logging, growth queries, navigation, and recipe suggestions, with spoken TTS replies.
-- **AI Recommendations & Dashboard**: Consolidated daily health snapshot (`/dashboard/{child_id}`) and personalized food/activity recommendations (`/recommendations/{child_id}`).
+- **AI Recommendations & Dashboard**: Responsive daily health snapshot (`/dashboard/{child_id}`) with pull-to-refresh and retryable error states, plus personalized food/activity recommendations (`/recommendations/{child_id}`).
 - **Health Report Export**: Downloadable CSV nutrition & growth report (`/reports/{child_id}/export`).
 
 ---
@@ -112,3 +112,15 @@ From the repository root, run:
 ./start_all.sh
 ```
 This starts the FastAPI backend on port `8000`, optionally opens a `cloudflared` tunnel for mobile devices, and launches Expo on port `8085`.
+
+---
+
+## Testing & Verification
+
+- **Backend Unit & API Tests**:
+  ```bash
+  cd backend
+  ./venv/bin/pytest
+  ```
+- **API Interactive Docs**: Open `http://127.0.0.1:8000/docs` while the FastAPI server is running.
+- **Web App**: Open `http://localhost:8085` while Expo is running.
