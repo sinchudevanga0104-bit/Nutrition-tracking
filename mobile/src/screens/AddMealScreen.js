@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useContext, useRef } from 'react';
-import { View, StyleSheet, Text, FlatList, ActivityIndicator, Alert } from 'react-native';
+import React, { useState, useEffect, useContext, useRef, useMemo } from 'react';
+import { View, StyleSheet, Text, FlatList, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { Searchbar, Card, Button, Dialog, Portal, TextInput, HelperText, Chip } from 'react-native-paper';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { ChildContext } from '../context/ChildContext';
@@ -11,6 +11,7 @@ export default function AddMealScreen({ route, navigation }) {
   const { activeChild } = useContext(ChildContext);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [foods, setFoods] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -61,6 +62,21 @@ export default function AddMealScreen({ route, navigation }) {
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     fetchFoods('');
   };
+
+  const handleResetFilters = () => {
+    setSelectedCategory('All');
+    handleClearSearch();
+  };
+
+  const categories = useMemo(() => {
+    const unique = Array.from(new Set(foods.map((f) => f.category).filter(Boolean)));
+    return ['All', ...unique];
+  }, [foods]);
+
+  const filteredFoods = useMemo(() => {
+    if (selectedCategory === 'All') return foods;
+    return foods.filter((f) => f.category === selectedCategory);
+  }, [foods, selectedCategory]);
 
   const openDialog = (food) => {
     setSelectedFood(food);
@@ -185,25 +201,35 @@ export default function AddMealScreen({ route, navigation }) {
     }
 
     const trimmed = searchQuery.trim();
+    const hasCategoryFilter = selectedCategory !== 'All';
+    const hasActiveFilter = Boolean(trimmed) || hasCategoryFilter;
+
     return (
       <View style={styles.emptyState}>
-        <Icon name={trimmed ? 'food-off-outline' : 'silverware-fork-knife'} size={48} color="#81C784" />
+        <Icon name={hasActiveFilter ? 'food-off-outline' : 'silverware-fork-knife'} size={48} color="#81C784" />
         <Text style={styles.emptyTitle}>
-          {trimmed ? `No foods matching "${trimmed}"` : 'No Foods Available'}
+          {trimmed && hasCategoryFilter
+            ? `No "${trimmed}" foods in ${selectedCategory}`
+            : trimmed
+            ? `No foods matching "${trimmed}"`
+            : hasCategoryFilter
+            ? `No foods in ${selectedCategory}`
+            : 'No Foods Available'}
         </Text>
         <Text style={styles.emptySubtitle}>
-          {trimmed
-            ? 'Try a different keyword (like "idli", "rice", or "milk") or scan a packaged food barcode.'
+          {hasActiveFilter
+            ? 'Try another search keyword, switch back to All categories, or scan a packaged food barcode.'
             : 'The food list is currently empty. Pull or tap refresh to try again.'}
         </Text>
-        {trimmed ? (
+        {hasActiveFilter ? (
           <Button
             mode="outlined"
             textColor="#2E7D32"
+            icon="filter-remove-outline"
             style={styles.emptyActionBtn}
-            onPress={handleClearSearch}
+            onPress={handleResetFilters}
           >
-            Clear Search
+            Reset Filters
           </Button>
         ) : null}
       </View>
@@ -240,6 +266,37 @@ export default function AddMealScreen({ route, navigation }) {
           style={styles.searchbar}
         />
 
+        {categories.length > 1 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterScroll}
+            contentContainerStyle={styles.filterRow}
+          >
+            {categories.map((cat) => {
+              const active = selectedCategory === cat;
+              return (
+                <Chip
+                  key={cat}
+                  selected={active}
+                  onPress={() => setSelectedCategory(cat)}
+                  style={[styles.filterChip, active && styles.filterChipActive]}
+                  textStyle={[styles.filterChipText, active && styles.filterChipTextActive]}
+                >
+                  {cat}
+                </Chip>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
+        {!loading && !error && filteredFoods.length > 0 ? (
+          <Text style={styles.resultCountText}>
+            Showing {filteredFoods.length} {filteredFoods.length === 1 ? 'food' : 'foods'}
+            {selectedCategory !== 'All' ? ` in ${selectedCategory}` : ''}
+          </Text>
+        ) : null}
+
         {loading ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator size="large" color="#2E7D32" />
@@ -247,11 +304,11 @@ export default function AddMealScreen({ route, navigation }) {
           </View>
         ) : (
           <FlatList
-            data={foods}
+            data={filteredFoods}
             keyExtractor={(item) => item.food_id.toString()}
             renderItem={renderFood}
             ListEmptyComponent={renderEmptyState}
-            contentContainerStyle={foods.length === 0 ? styles.emptyListContainer : styles.listContent}
+            contentContainerStyle={filteredFoods.length === 0 ? styles.emptyListContainer : styles.listContent}
           />
         )}
       </View>
@@ -310,7 +367,14 @@ const styles = StyleSheet.create({
   },
   header: { fontSize: 20, fontWeight: 'bold', color: '#2E7D32', flexShrink: 1 },
   scanBtn: { borderRadius: 20 },
-  searchbar: { marginHorizontal: 16, marginBottom: 12, backgroundColor: '#FFFFFF', elevation: 1 },
+  searchbar: { marginHorizontal: 16, marginBottom: 10, backgroundColor: '#FFFFFF', elevation: 1 },
+  filterScroll: { maxHeight: 44, marginBottom: 8 },
+  filterRow: { paddingHorizontal: 16, alignItems: 'center', gap: 8 },
+  filterChip: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E0E0E0', height: 34 },
+  filterChipActive: { backgroundColor: '#2E7D32', borderColor: '#2E7D32' },
+  filterChipText: { fontSize: 12, color: '#444' },
+  filterChipTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  resultCountText: { marginHorizontal: 16, marginBottom: 8, fontSize: 12, color: '#666', fontWeight: '500' },
   listContent: { paddingHorizontal: 16, paddingBottom: 28 },
   emptyListContainer: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24 },
   foodCard: {
