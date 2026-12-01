@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 // Public tunnel URL for backend when running Expo on phone / hotspot
-const TUNNEL_URL = 'https://freely-river-orlando-amplifier.trycloudflare.com';
+const TUNNEL_URL = 'https://long-date-comedy-donate.trycloudflare.com';
 const CURRENT_LAN_URL = 'http://10.27.40.156:8000';
 
 const getCandidateUrls = () => {
