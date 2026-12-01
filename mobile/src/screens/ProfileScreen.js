@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useContext } from 'react';
-import { View, StyleSheet, Text, ActivityIndicator, FlatList, TouchableOpacity, ScrollView } from 'react-native';
+import { View, StyleSheet, Text, ActivityIndicator, TouchableOpacity, ScrollView, Platform, Alert } from 'react-native';
 import { Button, Card, Avatar, Chip, Divider } from 'react-native-paper';
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { AuthContext } from '../context/AuthContext';
 import { ChildContext } from '../context/ChildContext';
-import apiClient from '../api/client';
+import apiClient, { formatApiError } from '../api/client';
 
 export default function ProfileScreen({ navigation }) {
   const { logout } = useContext(AuthContext);
@@ -11,6 +12,8 @@ export default function ProfileScreen({ navigation }) {
   
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchProfile();
@@ -21,11 +24,13 @@ export default function ProfileScreen({ navigation }) {
   }, [navigation]);
 
   const fetchProfile = async () => {
+    setLoading(true);
+    setError('');
     try {
       const response = await apiClient.get('/auth/profile');
       setProfile(response.data);
     } catch (e) {
-      console.log('Failed to fetch profile', e);
+      setError(formatApiError(e, 'Unable to load parent profile. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -33,9 +38,10 @@ export default function ProfileScreen({ navigation }) {
 
   const handleDownloadReport = async () => {
     if (!activeChild) {
-      alert("Please select a child to download their report.");
+      Alert.alert('No Child Selected', 'Please select a child to download their report.');
       return;
     }
+    setDownloading(true);
     try {
       const response = await apiClient.get(`/reports/${activeChild.child_id}/export`, {
         responseType: 'text'
@@ -52,10 +58,11 @@ export default function ProfileScreen({ navigation }) {
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
       }
-      alert(`Report for ${activeChild.name} downloaded successfully!`);
+      Alert.alert('Report Ready', `Report for ${activeChild.name} downloaded successfully!`);
     } catch (e) {
-      console.log('Error downloading report', e);
-      alert('Failed to download report.');
+      Alert.alert('Download Failed', formatApiError(e, 'Failed to download health report.'));
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -83,11 +90,28 @@ export default function ProfileScreen({ navigation }) {
   };
 
   if (loading) {
-    return <View style={styles.container}><ActivityIndicator size="large" color="#2E7D32" /></View>;
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color="#2E7D32" />
+        <Text style={styles.loadingText}>Loading profile...</Text>
+      </View>
+    );
   }
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+      {error ? (
+        <Card style={styles.errorCard}>
+          <Card.Content style={styles.errorContent}>
+            <Icon name="alert-circle-outline" size={22} color="#D32F2F" />
+            <Text style={styles.errorText}>{error}</Text>
+            <Button compact mode="outlined" textColor="#D32F2F" onPress={fetchProfile}>
+              Retry
+            </Button>
+          </Card.Content>
+        </Card>
+      ) : null}
+
       {/* Parent Card */}
       <Card style={styles.card}>
         <Card.Title
@@ -179,7 +203,7 @@ export default function ProfileScreen({ navigation }) {
 
       {/* Actions */}
       <View style={styles.actionsContainer}>
-        <Button mode="contained" onPress={handleDownloadReport} style={styles.actionButton} icon="download" buttonColor="#2E7D32">
+        <Button mode="contained" onPress={handleDownloadReport} loading={downloading} disabled={downloading} style={styles.actionButton} icon="download" buttonColor="#2E7D32">
           Download PDF/CSV Health Report
         </Button>
 
@@ -193,6 +217,11 @@ export default function ProfileScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 15, backgroundColor: '#F5F5F5' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#F5F5F5' },
+  loadingText: { marginTop: 10, fontSize: 14, color: '#666' },
+  errorCard: { marginBottom: 15, backgroundColor: '#FFEBEE', borderRadius: 10 },
+  errorContent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  errorText: { flex: 1, color: '#B71C1C', fontSize: 13 },
   scrollContent: { paddingBottom: 40, width: '100%', maxWidth: 820, alignSelf: 'center' },
   card: { marginBottom: 15, backgroundColor: '#FFFFFF' },
   parentName: { fontSize: 18, fontWeight: 'bold', color: '#333' },

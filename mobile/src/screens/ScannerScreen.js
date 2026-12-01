@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Card, Button, Portal, Dialog, Chip, HelperText } from 'react-native-paper';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
-import apiClient from '../api/client';
+import apiClient, { formatApiError } from '../api/client';
 
 const DEMO_BARCODES = [
   { label: '🥛 Cow Milk', code: '8901234567890' },
@@ -76,11 +76,10 @@ export default function ScannerScreen({ navigation, route }) {
       setScannedItem(response.data);
       setDialogVisible(true);
     } catch (error) {
-      Alert.alert(
-        'Product Not Found',
-        `No food item registered for barcode: ${code}. Try selecting a demo item below.`,
-        [{ text: 'OK' }]
-      );
+      const msg = error?.response?.status === 404
+        ? `No food item registered for barcode: ${code}. Try selecting a demo item below.`
+        : formatApiError(error, 'Unable to look up barcode.');
+      Alert.alert(error?.response?.status === 404 ? 'Product Not Found' : 'Lookup Failed', msg, [{ text: 'OK' }]);
     } finally {
       setLoading(false);
     }

@@ -21,6 +21,7 @@ export default function WaterTrackerScreen({ navigation }) {
 
   const [waterData, setWaterData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [logging, setLogging] = useState(false);
   const [customAmount, setCustomAmount] = useState('200');
   const [customError, setCustomError] = useState('');
@@ -74,11 +75,12 @@ export default function WaterTrackerScreen({ navigation }) {
 
   const fetchWaterStatus = async () => {
     setLoading(true);
+    setError('');
     try {
       const response = await apiClient.get(`/water/${activeChild.child_id}`);
       setWaterData(response.data);
     } catch (e) {
-      console.log('Error fetching water status', e);
+      setError(formatApiError(e, 'Unable to load hydration data. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -197,7 +199,8 @@ export default function WaterTrackerScreen({ navigation }) {
       }
       await fetchWaterStatus();
     } catch (err) {
-      console.log('Error updating reminder goal', err);
+      setReminderEnabled(!val);
+      Alert.alert('Reminder Update Failed', formatApiError(err, 'Could not update reminder settings.'));
     }
   };
 
@@ -297,7 +300,7 @@ export default function WaterTrackerScreen({ navigation }) {
       await apiClient.delete(`/water/log/${logId}`);
       await fetchWaterStatus();
     } catch (e) {
-      console.log('Error deleting log', e);
+      Alert.alert('Remove Failed', formatApiError(e, 'Failed to delete water entry.'));
     }
   };
 
@@ -305,6 +308,7 @@ export default function WaterTrackerScreen({ navigation }) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#0288D1" />
+        <Text style={styles.loadingText}>Loading hydration tracker...</Text>
       </View>
     );
   }
@@ -323,7 +327,19 @@ export default function WaterTrackerScreen({ navigation }) {
   const streak = waterData?.streak_days || 0;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40, width: '100%', maxWidth: 820, alignSelf: 'center' }}>
+      {error ? (
+        <Card style={styles.errorCard}>
+          <Card.Content style={styles.errorContent}>
+            <Icon name="alert-circle-outline" size={22} color="#D32F2F" />
+            <Text style={styles.errorText}>{error}</Text>
+            <Button compact mode="outlined" textColor="#D32F2F" onPress={fetchWaterStatus}>
+              Retry
+            </Button>
+          </Card.Content>
+        </Card>
+      ) : null}
+
       {/* Visual Water Bottle Card */}
       <Card style={styles.bottleCard}>
         <Card.Content style={styles.bottleCardContent}>
@@ -601,6 +617,10 @@ export default function WaterTrackerScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F4F7F9', padding: 15 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  loadingText: { marginTop: 10, fontSize: 14, color: '#666' },
+  errorCard: { marginBottom: 15, backgroundColor: '#FFEBEE', borderRadius: 10 },
+  errorContent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  errorText: { flex: 1, color: '#B71C1C', fontSize: 13 },
   emptyText: { color: '#666', fontStyle: 'italic', textAlign: 'center' },
   bottleCard: { backgroundColor: '#FFFFFF', borderRadius: 16, marginBottom: 20, elevation: 2 },
   bottleCardContent: { padding: 16 },
