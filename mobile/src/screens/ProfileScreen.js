@@ -87,7 +87,7 @@ export default function ProfileScreen({ navigation }) {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
       {/* Parent Card */}
       <Card style={styles.card}>
         <Card.Title
@@ -193,6 +193,7 @@ export default function ProfileScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 15, backgroundColor: '#F5F5F5' },
+  scrollContent: { paddingBottom: 40, width: '100%', maxWidth: 820, alignSelf: 'center' },
   card: { marginBottom: 15, backgroundColor: '#FFFFFF' },
   parentName: { fontSize: 18, fontWeight: 'bold', color: '#333' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, marginTop: 5 },
@@ -203,9 +204,9 @@ const styles = StyleSheet.create({
   activeBadge: { backgroundColor: '#2E7D32', marginRight: 10 },
   activeBadgeText: { color: '#FFF', fontSize: 12, fontWeight: 'bold' },
   detailCard: { borderColor: '#BBDEFB', borderWidth: 1 },
-  detailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 8 },
   detailLabel: { fontSize: 14, color: '#666', fontWeight: '500' },
-  detailValue: { fontSize: 14, color: '#111', fontWeight: '600' },
+  detailValue: { fontSize: 14, color: '#111', fontWeight: '600', flexShrink: 1, textAlign: 'right' },
   divider: { marginVertical: 2 },
   cardActions: { justifyContent: 'flex-end', paddingTop: 10 },
   actionsContainer: { marginTop: 10 },

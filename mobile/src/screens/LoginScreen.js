@@ -120,6 +120,9 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: 20,
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
   },
   header: {
     fontSize: 28,

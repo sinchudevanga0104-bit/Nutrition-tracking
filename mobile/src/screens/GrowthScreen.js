@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { View, StyleSheet, Text, ScrollView, ActivityIndicator, Dimensions } from 'react-native';
+import { View, StyleSheet, Text, ScrollView, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { Card, Button, TextInput, HelperText, DataTable, Chip, Divider } from 'react-native-paper';
 import { LineChart } from 'react-native-chart-kit';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
@@ -9,6 +9,8 @@ import { validatePastOrTodayDate, parsePositiveNumber } from '../utils/validatio
 
 export default function GrowthScreen() {
   const { activeChild, isLoading: childLoading } = useContext(ChildContext);
+  const { width } = useWindowDimensions();
+  const chartWidth = Math.max(260, Math.min(width - 60, 760));
   
   const [records, setRecords] = useState([]);
   const [whoAssessment, setWhoAssessment] = useState(null);
@@ -129,7 +131,7 @@ export default function GrowthScreen() {
   };
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
       {/* WHO STANDARDS OFFICIAL ASSESSMENT CARD */}
       {latest && (
         <Card style={styles.whoCard}>
@@ -251,7 +253,7 @@ export default function GrowthScreen() {
             <Card.Content>
               <LineChart
                 data={chartData}
-                width={Dimensions.get("window").width - 60}
+                width={chartWidth}
                 height={230}
                 chartConfig={{
                   backgroundColor: "#ffffff",
@@ -318,6 +320,7 @@ export default function GrowthScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5F5' },
+  scrollContent: { width: '100%', maxWidth: 820, alignSelf: 'center' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
   loadingText: { marginTop: 10, fontSize: 14, color: '#666' },
   errorCard: { marginHorizontal: 15, marginBottom: 15, backgroundColor: '#FFEBEE', borderRadius: 10 },

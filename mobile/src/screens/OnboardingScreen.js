@@ -29,6 +29,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   content: {
     flex: 3,
