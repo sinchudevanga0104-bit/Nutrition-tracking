@@ -86,3 +86,23 @@ def test_voice_growth_query():
     data = response.json()
     assert data["action_type"] == "GROWTH_INFO"
     assert "Growth" in data["response_text"] or "Optimal" in data["response_text"]
+
+def test_voice_growth_query_with_child_id():
+    headers = get_auth_headers()
+    child_res = client.post(
+        "/children/",
+        json={"name": "Aarav", "dob": "2023-06-01", "gender": "Male", "height": 95.0, "weight": 14.0},
+        headers=headers,
+    )
+    assert child_res.status_code == 201
+    child_id = child_res.json()["child_id"]
+
+    response = client.post(
+        "/voice/assistant",
+        json={"query": "Is 14 kg healthy weight for height 95cm?", "child_id": child_id},
+        headers=headers,
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["action_type"] == "GROWTH_INFO"
+    assert "Growth" in data["response_text"] or "Optimal" in data["response_text"]

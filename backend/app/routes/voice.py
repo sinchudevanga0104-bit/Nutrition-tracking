@@ -283,7 +283,6 @@ def process_voice_query(
         weight_match = re.search(r'(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilos)', query_clean)
         height_match = re.search(r'(\d+(?:\.\d+)?)\s*(?:cm|cms|centimeters)', query_clean)
         
-        from app.models.growth import GrowthRecord
         latest_rec = db.query(GrowthRecord).filter(GrowthRecord.child_id == child.child_id).order_by(GrowthRecord.record_date.desc()).first()
         
         weight = float(weight_match.group(1)) if weight_match else (float(latest_rec.weight) if latest_rec else 14.0)
